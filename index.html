@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Multi 7 - claimcrypto.in</title>
+  <style>
+    body { font-family: Arial, sans-serif; background:#0a0f14; color:#dfefff; margin:0; padding:18px; }
+    .wrap { max-width:980px; margin:0 auto; }
+    h1 { font-size:18px; margin:6px 0 12px; }
+    .grid { display:grid; grid-template-columns: repeat(2,1fr); gap:8px; }
+    .tile { background:#071024; border:1px solid #13314a; height:260px; border-radius:8px; overflow:hidden; position:relative; display:flex; align-items:center; justify-content:center; color:#7fc6ff; }
+    iframe { width:100%; height:100%; border:0; }
+    .controls { margin:12px 0; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+    button { background:#00b894; border:none; padding:10px 14px; border-radius:8px; color:#04231a; font-weight:700; cursor:pointer; }
+    .note { font-size:13px; color:#9fb2c7; }
+    .warning { color:#ffb3a7; font-weight:700; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Multi 7 — claimcrypto.in</h1>
+    <div class="controls">
+      <button id="openSevenBtn">Mở 7 Tab (nhấn 1 lần)</button>
+      <button id="tryIframeBtn">Thử nhúng 7 iframe</button>
+      <div class="note">Nếu iframe không hiện, trang chặn nhúng. Nếu muốn tự động mở mà không bấm, bật popup trong cài đặt trình duyệt.</div>
+    </div>
+
+    <div id="status" class="note">Trạng thái: Chưa kiểm tra</div>
+
+    <div id="grid" class="grid" style="margin-top:12px;"></div>
+  </div>
+
+  <script>
+    const url = "https://claimcrypto.in";
+    const grid = document.getElementById('grid');
+    const status = document.getElementById('status');
+    const openSevenBtn = document.getElementById('openSevenBtn');
+    const tryIframeBtn = document.getElementById('tryIframeBtn');
+
+    // Mở 7 tab (phải có 1 lần click của user để tránh popup blocker)
+    openSevenBtn.addEventListener('click', () => {
+      let opened = 0;
+      for (let i = 0; i < 7; i++) {
+        const w = window.open(url, '_blank', 'noopener,noreferrer');
+        if (w) opened++;
+      }
+      status.textContent = `Đã cố mở ${opened} tab (có thể bị chặn bởi trình duyệt nếu chưa cho phép popup).`;
+    });
+
+    // Tạo 7 iframe và thử load — nhiều site sẽ bị chặn
+    tryIframeBtn.addEventListener('click', async () => {
+      grid.innerHTML = '';
+      status.textContent = 'Đang tạo iframe...';
+      const tiles = [];
+      for (let i = 0; i < 7; i++) {
+        const tile = document.createElement('div');
+        tile.className = 'tile';
+        tile.textContent = 'Đang tải...';
+        grid.appendChild(tile);
+        tiles.push(tile);
+      }
+
+      // Tạo iframe từng ô, lắng nghe load/error
+      let successCount = 0;
+      for (let i = 0; i < 7; i++) {
+        const ifr = document.createElement('iframe');
+        ifr.src = url;
+        ifr.referrerPolicy = "no-referrer";
+        // set sandbox empty? we don't set sandbox to allow full functionality
+        tiles[i].innerHTML = '';
+        tiles[i].appendChild(ifr);
+
+        // Heuristic: sau 2s kiểm tra xem iframe có bị chặn (nếu blocked thường trình duyệt hiển thị lỗi hoặc nội dung trống)
+        ((tile, iframe) => {
+          let loaded = false;
+          iframe.addEventListener('load', () => {
+            loaded = true;
+            // Thử tiếp cận nội dung để xác định có bị chặn hiển thị thực sự không
+            try {
+              // truy cập cross-origin sẽ ném lỗi — vẫn cho thấy iframe đã load (và hiển thị) nếu không bị header block
+              const doc = iframe.contentDocument || iframe.contentWindow.document;
+              // Nếu truy cập được document và có body > 20 ký tự, coi như hiển thị
+              if (doc && doc.body && doc.body.innerText && doc.body.innerText.length > 20) {
+                tile.dataset.ok = "1";
+                successCount++;
+                status.textContent = `Iframe khả thi: ${successCount}/7`;
+              } else {
+                // Có thể cross-origin (vẫn ok) hoặc nội dung trống (bị block). Vì không thể phân biệt chắc chắn, 
+                // chúng ta thử thêm kiểm tra bằng thuộc tính clientHeight.
+                tile.dataset.maybe = "1";
+                status.textContent = `Một iframe có thể hiển thị nhưng không thể kiểm tra được do cross-origin.`;
+                successCount++;
+              }
+            } catch (e) {
+              // Access denied: thường là cross-origin nhưng iframe vẫn hiển thị; đánh dấu là "có thể ok"
+              tile.dataset.maybe = "1";
+              successCount++;
+              status.textContent = `Một iframe cross-origin đã load (không thể kiểm tra nội dung). Tổng: ${successCount}/7`;
+            }
+          });
+
+          // Nếu 3s chưa load, coi là bị chặn/không tải
+          setTimeout(() => {
+            if (!loaded) {
+              tile.innerHTML = '<div class="warning">Không thể tải (có thể bị chặn bởi trang - X-Frame-Options)</div>';
+            }
+          }, 3000);
+        })(tiles[i], ifr);
+      }
+    });
+
+    // Thông báo hướng dẫn bật popup
+    const hint = document.createElement('div');
+    hint.className = 'note';
+    hint.style.marginTop = '10px';
+    hint.innerHTML = `<strong>Gợi ý:</strong> Nếu bạn muốn mở nhiều tab tự động mà không cần bấm, bật <em>Allow pop-ups</em> hoặc <em>Popup and redirects</em> cho trang trong cài đặt trình duyệt (hoặc dùng Kiwi Browser với quyền mở popup).`;
+    document.querySelector('.wrap').appendChild(hint);
+
+  </script>
+</body>
+    </html>
+      
